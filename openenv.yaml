@@ -1,0 +1,101 @@
+name: email-triage-response
+version: "1.0.0"
+description: >
+  An RL environment that simulates real-world email handling:
+  classifying emails, generating professional replies, and
+  prioritizing email queues.
+
+author: OpenEnv Hackathon Submission
+license: MIT
+
+environment:
+  class: EmailTriageEnv
+  module: env.environment
+  entry_point: env/environment.py
+
+tasks:
+  - id: easy_classify
+    difficulty: easy
+    description: Classify a single email as spam, urgent, or normal.
+    max_steps: 5
+    reward_range: [-0.15, 1.0]
+    success_threshold: 1.0
+
+  - id: medium_reply
+    difficulty: medium
+    description: >
+      Classify an email AND generate a relevant, professional reply.
+      Scored on classification accuracy, keyword relevance, and tone.
+    max_steps: 8
+    reward_range: [-0.30, 1.0]
+    success_threshold: 0.5
+
+  - id: hard_pipeline
+    difficulty: hard
+    description: >
+      Full triage pipeline: classify → prioritize → reply.
+      All three steps must be completed correctly.
+    max_steps: 10
+    reward_range: [-0.35, 1.0]
+    success_threshold: 0.5
+
+observation_space:
+  type: dict
+  fields:
+    step: int
+    task_id: str
+    difficulty: str
+    email_subject: str
+    email_body: str
+    task_description: str
+    actions_taken: list
+    feedback: str
+    done: bool
+
+action_space:
+  type: dict
+  fields:
+    action_type:
+      type: str
+      values: [classify, prioritize, reply, skip]
+    classification:
+      type: str
+      values: [spam, urgent, normal]
+      optional: true
+    priority:
+      type: int
+      values: [1, 2, 3]
+      optional: true
+    reply_text:
+      type: str
+      optional: true
+
+reward:
+  type: float
+  range: [-0.35, 1.0]
+  components:
+    correct_classification: +0.30
+    correct_prioritization: +0.15
+    reply_relevance: +0.40
+    reply_politeness: +0.20
+    wrong_classification: -0.10
+    repeated_action: -0.05
+    invalid_action: -0.05
+
+inference:
+  script: inference.py
+  env_vars:
+    API_BASE_URL:
+      default: "https://api.openai.com/v1"
+      required: false
+    MODEL_NAME:
+      default: "gpt-4.1-mini"
+      required: false
+    HF_TOKEN:
+      required: true
+      description: "API key passed as HF_TOKEN"
+
+docker:
+  base_image: python:3.10-slim
+  port: null
+  run_command: python inference.py
